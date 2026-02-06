@@ -1,0 +1,205 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║       NORMALIZED SCROLLING ANALYSIS - APPLES-TO-APPLES COMPARISON          ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🎯 METHODOLOGY: Normalized all metrics by time and scroll events to account for
+different amounts of scrolling in each trace.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📏 CONTEXT NORMALIZATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+                                Production       Fix              Ratio
+─────────────────────────────────────────────────────────────────────────────
+Number of Scroll Sessions       46               46               1.00x
+Total Duration                  22,898 ms        17,495 ms        0.76x
+Total Scroll Events             6,207            4,962            0.80x
+Total Scroll Distance           0 px             0 px             N/A
+Average DOM Complexity          143 nodes        185 nodes        1.29x
+
+📊 OBSERVATION: Fix trace was ~24% shorter in duration with ~20% fewer scroll
+events. DOM complexity increased by 29% in fix version.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 NORMALIZED PERFORMANCE METRICS (Per Second)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Metric                          Production       Fix              Change
+─────────────────────────────────────────────────────────────────────────────
+Scroll Events/sec               271.1            283.6            ➖ +4.6%
+Frames Rendered/sec             268.4            241.9            ⚠️  -9.9%
+Janky Frames/sec                0.70             1.03             ⚠️  +47.2% 🔴
+Long Tasks/sec                  4.72             3.66             ✅ -22.4%
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 EFFICIENCY METRICS (Quality per Unit of Work)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Metric                          Production       Fix              Change
+─────────────────────────────────────────────────────────────────────────────
+Jank Rate                       0.26%            0.34%            ⚠️  +33.3%
+                                (16/6145)        (18/6145)
+
+Avg Session Duration            498 ms           380 ms           ✅ -23.7%
+Avg Events per Session          134.9            107.9            ✅ -20.0%
+Time per Scroll Event           3.69 ms          3.53 ms          ✅ -4.3%
+Avg DOM Complexity              143 nodes        185 nodes        ⚠️  +29.4%
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔍 KEY FINDINGS (After Normalization)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ IMPROVEMENTS:
+  • Long tasks reduced by 22.4% per second of scrolling
+  • Each scroll session is 23.7% shorter on average
+  • Time per scroll event reduced by 4.3%
+  • 20% fewer events needed per session (more efficient scrolling)
+
+⚠️  REGRESSIONS:
+  • Jank rate increased by 33.3% (0.26% → 0.34%)
+  • Janky frames per second increased by 47.2% (0.70 → 1.03)
+  • Frame rendering rate decreased by 9.9% (268.4 → 241.9 fps)
+  • DOM complexity increased by 29.4% (143 → 185 nodes)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💡 INTERPRETATION - What This Actually Means
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 NORMALIZED VERDICT: Fix version shows MIXED performance
+
+After accounting for different scroll amounts, the picture is more nuanced:
+
+1. 📉 JANK QUALITY DEGRADATION (47.2% more janky frames/sec)
+   
+   Even when normalized for time, the fix produces more janky frames per second.
+   This means users will experience MORE stuttering during equivalent scrolling.
+   
+   Reality: For every second of scrolling, you'll see 47% more frame drops.
+
+2. ✅ FEWER LONG TASKS (22.4% reduction per second)
+   
+   The fix version produces fewer long blocking tasks per unit time.
+   This is a genuine improvement in main thread responsiveness.
+   
+   Reality: Browser is blocked less frequently, even if individual blocks are worse.
+
+3. ⚡ MORE EFFICIENT SCROLLING (20% fewer events per session)
+   
+   Each scroll session completes with fewer events and in less time.
+   This suggests better scroll handling or different scroll physics.
+   
+   Reality: Scrolling "feels" snappier to start/stop, but quality during scroll is worse.
+
+4. 🔴 LOWER FRAME RATE (-9.9% frames rendered per second)
+   
+   The fix renders ~27 fewer frames per second during scrolling.
+   Combined with higher jank rate, this creates noticeable performance degradation.
+   
+   Reality: Smoother scrolling requires both high fps AND low jank. Fix fails both.
+
+5. 🌳 INCREASED DOM COMPLEXITY (+29.4% nodes)
+   
+   Fix version has ~30% more DOM nodes on average during scroll.
+   More DOM nodes = more layout/style work = potential performance hit.
+   
+   Reality: Heavier DOM may explain some of the jank increase.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎪 THE BIG PICTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+BEFORE NORMALIZATION (Raw Data):
+  • Fix looked much worse (14% jank vs 3.2%, 33fps vs 113fps)
+  • BUT fix had different scroll amount/duration
+
+AFTER NORMALIZATION (Apples-to-Apples):
+  • Fix is moderately worse (33% more jank, 47% more janky frames/sec)
+  • Fix has fewer long tasks (22% reduction)
+  • Fix has heavier DOM (29% more nodes)
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ CONCLUSION:                                                                │
+│                                                                            │
+│ The fix version shows NUANCED performance changes:                        │
+│                                                                            │
+│ ✅ Better: Fewer long tasks blocking the main thread                      │
+│ ⚠️  Worse: More frequent jank during actual scrolling                     │
+│ ⚠️  Worse: Lower frame rendering rate                                     │
+│ ⚠️  Concern: 29% heavier DOM may be causing the jank                      │
+│                                                                            │
+│ VERDICT: Fix has reduced quantity of blocking but increased quality       │
+│          of jank during scroll. Net result is still a slight regression   │
+│          in perceived scroll smoothness.                                  │
+│                                                                            │
+│ The 29% DOM increase is likely the root cause - more elements to          │
+│ layout/paint = more work per frame = more jank.                           │
+└────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🛠️  ACTIONABLE RECOMMENDATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. 🔴 INVESTIGATE DOM GROWTH
+   
+   Why does fix version have 29% more DOM nodes?
+   
+   Actions:
+   • Review DOM structure changes in the fix
+   • Check if fix is rendering more elements unnecessarily
+   • Use virtual scrolling for long lists
+   • Lazy load/unload off-screen content
+
+2. 🟡 MAINTAIN LONG TASK IMPROVEMENTS
+   
+   The 22% reduction in long tasks is good - keep this!
+   
+   Actions:
+   • Identify what caused the long task reduction
+   • Apply same techniques to remaining tasks
+   • Continue breaking up synchronous work
+
+3. 🟠 OPTIMIZE FOR DOM COMPLEXITY
+   
+   With 29% more nodes, need better rendering strategy
+   
+   Actions:
+   • Use CSS containment (contain: layout style paint)
+   • Minimize layout thrashing (batch DOM reads/writes)
+   • Use transform/opacity for animations (composited layers)
+   • Consider content-visibility: auto for off-screen content
+
+4. 🟢 LEVERAGE EFFICIENCY GAINS
+   
+   Sessions are 24% shorter - understand why
+   
+   Actions:
+   • Review scroll event handling changes
+   • Ensure efficiency gains aren't masking frame quality issues
+   • Balance between fewer events and frame quality
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 SUMMARY SCORECARD (Normalized)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Category                Production    Fix           Winner
+─────────────────────────────────────────────────────────────────────────────
+Jank Rate               0.26%         0.34%         ⚠️  Prod (-33%)
+Janky Frames/sec        0.70          1.03          ⚠️  Prod (-47%)
+Frames/sec              268.4         241.9         ⚠️  Prod (-10%)
+Long Tasks/sec          4.72          3.66          ✅ Fix (+22%)
+Session Duration        498ms         380ms         ✅ Fix (+24%)
+DOM Complexity          143           185           ⚠️  Prod (-29%)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏆 OVERALL (Normalized): Production has better scroll quality, Fix has fewer
+                         blocking tasks but worse frame quality.
+
+RECOMMENDATION: Focus on reducing DOM complexity in fix version to maintain
+                the long task improvements while recovering frame quality.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Analysis Method: Normalized per-second metrics across 46 scroll sessions each
+Data Source: Chrome DevTools Performance Traces
+Generated: 2026-02-06

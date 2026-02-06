@@ -1,0 +1,243 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║              SCROLLING JANK ANALYSIS: PRODUCTION vs FIX                    ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 FRAME PERFORMANCE METRICS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Metric                          Production       Fix              Change
+─────────────────────────────────────────────────────────────────────────────
+Average FPS                     113.5            33.4             ⚠️  -70.6%
+Average Frame Time              8.81 ms          29.96 ms         ⚠️  +240%
+P50 Frame Time                  0.10 ms          0.34 ms          ⚠️  +233%
+P95 Frame Time                  6.70 ms          452.51 ms        ⚠️  +6655% 🔴
+P99 Frame Time                  483.73 ms        476.14 ms        ✅ -1.6%
+Max Frame Time                  486.95 ms        492.39 ms        ⚠️  +1.1%
+
+Jank Rate (>16.67ms)            3.2%             14.0%            ⚠️  +344% 🔴
+                                (12/380 frames)  (15/107 frames)
+
+60 FPS TARGET (P95 ≤16.67ms)    ✅ MEETS         ❌ FAILS
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💻 CPU RENDERING BREAKDOWN - What's Causing the Jank?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Thread/Task                     Production       Fix              Change
+─────────────────────────────────────────────────────────────────────────────
+Main Thread Time                17,214 ms        12,528 ms        ✅ -27.2%
+Compositor Thread Time          15 ms            17 ms            ⚠️  +11.6%
+Raster Thread Time              15 ms            17 ms            ⚠️  +11.6%
+
+Task Breakdown:
+├─ Script Execution             9,058 ms         6,752 ms         ✅ -25.5%
+├─ Layout                       5,260 ms         4,229 ms         ✅ -19.6%
+├─ Style Recalculation          0 ms             0 ms             ─
+├─ Paint                        0 ms             0 ms             ─
+└─ Composite                    15 ms            17 ms            ⚠️  +11.6%
+
+Long Tasks (>50ms):
+├─ Count                        63               38               ✅ -39.7%
+├─ Total Duration               11,809 ms        10,300 ms        ✅ -12.8%
+├─ Average Duration             187.4 ms         271.0 ms         ⚠️  +44.6% 🔴
+└─ Max Duration                 923.8 ms         921.7 ms         ✅ -0.2%
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔍 ROOT CAUSE ANALYSIS - What Makes Scrolling Feel Janky?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Jank Contributor                Production       Fix              Change
+─────────────────────────────────────────────────────────────────────────────
+🔴 Expensive Scripts (>50ms)    48 events        35 events        ✅ -27.1%
+   Longest script:              923.4 ms         921.7 ms         ✅ -0.2%
+
+🟡 Expensive Layouts (>16ms)    89 events        65 events        ✅ -27.0%
+   Total layout time:           2,928 ms         2,414 ms         ✅ -17.6%
+   Average layout:              32.9 ms          37.1 ms          ⚠️  +12.8%
+   Longest layout:              87.2 ms          94.8 ms          ⚠️  +8.7%
+
+🟠 Forced Layouts (thrashing)   94 events        74 events        ✅ -21.3%
+   Total forced time:           1,267 ms         1,028 ms         ✅ -18.9%
+   ⚠️  These cause pipeline stalls and force immediate reflow
+
+🔴 Main Thread Blocks (>50ms)   63 blocks        38 blocks        ✅ -39.7%
+   Total blocking:              11,809 ms        10,300 ms        ✅ -12.8%
+   Average block:               187.4 ms         271.0 ms         ⚠️  +44.6%
+   ⚠️  These prevent responding to user input
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📈 JANK SCORE BREAKDOWN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PRODUCTION (294 total jank contributors):
+├─ Forced Layouts:        94 events  |██████               | 32.0%
+├─ Expensive Layouts:     89 events  |██████               | 30.3%
+├─ Main Thread Blocks:    63 events  |████                 | 21.4%
+└─ Expensive Scripts:     48 events  |███                  | 16.3%
+
+FIX (212 total jank contributors - ✅ 27.9% REDUCTION):
+├─ Forced Layouts:        74 events  |██████               | 34.9%
+├─ Expensive Layouts:     65 events  |██████               | 30.7%
+├─ Main Thread Blocks:    38 events  |███                  | 17.9%
+└─ Expensive Scripts:     35 events  |███                  | 16.5%
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 KEY FINDINGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ IMPROVEMENTS IN FIX:
+  • 27.9% fewer total jank contributors (294 → 212)
+  • 39.7% fewer main thread blocks (63 → 38)
+  • 27.1% fewer expensive scripts (48 → 35)
+  • 27.0% fewer expensive layouts (89 → 65)
+  • 21.3% fewer forced layout thrashing events (94 → 74)
+  • 27.2% less total main thread time (17.2s → 12.5s)
+  • 25.5% less script execution time (9.1s → 6.8s)
+  • 19.6% less layout time (5.3s → 4.2s)
+
+🔴 REGRESSIONS IN FIX:
+  • Jank rate increased 344% (3.2% → 14.0%)
+  • P95 frame time increased 6655% (6.7ms → 452.5ms) - CRITICAL
+  • Average FPS dropped 70.6% (113.5 → 33.4 fps)
+  • Average frame time increased 240% (8.8ms → 30.0ms)
+  • Average long task duration increased 44.6% (187ms → 271ms)
+  • Average layout cost increased 12.8% (32.9ms → 37.1ms)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💡 WHAT MAKES IT FEEL JANKY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔴 CRITICAL ISSUES (User-Perceivable Jank):
+
+1. LONG FRAME TIMES (>16.67ms for 60fps)
+   • Fix P95: 452.51ms - This means 5% of frames take nearly half a second!
+   • Users will see visible stuttering, dropped frames, and choppy scrolling
+   • Target: <16.67ms for smooth 60fps
+
+2. MAIN THREAD BLOCKING
+   • Fix still has 38 long tasks blocking >50ms each
+   • Average block duration INCREASED to 271ms (was 187ms)
+   • Browser cannot respond to scroll input during these blocks
+   • Results in: delayed scrolling, missed inputs, frozen UI
+
+3. LAYOUT THRASHING (Forced Synchronous Layouts)
+   • Fix has 74 forced layout events (was 94 - improvement but still high)
+   • Total 1,028ms spent on forced reflows
+   • Causes: Reading layout properties after writes (e.g., offsetHeight after DOM changes)
+   • Results in: Stuttering during scroll, unnecessary reflows
+
+4. EXPENSIVE LAYOUT OPERATIONS
+   • Fix: Longest layout takes 94.8ms (worse than prod's 87.2ms)
+   • Average layout 37.1ms (was 32.9ms - 12.8% slower)
+   • Results in: Frame drops when layout is recalculated during scroll
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🛠️  RECOMMENDATIONS TO FIX THE JANK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔴 HIGH PRIORITY (Fix These First):
+
+1. ELIMINATE FORCED SYNCHRONOUS LAYOUTS
+   Problem: 74 layout thrashing events causing 1,028ms of forced reflows
+   
+   ❌ Bad Pattern:
+      element.style.width = '100px';  // Write
+      const height = element.offsetHeight;  // Read - FORCES LAYOUT!
+      element.style.height = height + 'px';  // Write
+   
+   ✅ Good Pattern (batch reads/writes):
+      // Read phase
+      const height = element.offsetHeight;
+      // Write phase
+      element.style.width = '100px';
+      element.style.height = height + 'px';
+   
+   Tools:
+   • Use requestAnimationFrame() to batch DOM updates
+   • Use FastDOM library to automatically batch reads/writes
+   • Use IntersectionObserver instead of scroll + getBoundingClientRect()
+
+2. BREAK UP LONG TASKS (271ms average is WAY too long)
+   Problem: 38 tasks >50ms blocking main thread, longest is 921.7ms
+   
+   ✅ Solutions:
+   a) Use requestIdleCallback for non-critical work:
+      requestIdleCallback(() => {
+        // Process non-urgent updates here
+      });
+   
+   b) Break work into chunks using scheduler.yield() or setTimeout:
+      async function processItems(items) {
+        for (let i = 0; i < items.length; i++) {
+          processItem(items[i]);
+          if (i % 50 === 0) {
+            await scheduler.yield(); // Let browser handle other tasks
+          }
+        }
+      }
+   
+   c) Move heavy work to Web Workers:
+      const worker = new Worker('heavy-computation.js');
+      worker.postMessage(data);
+
+3. OPTIMIZE LAYOUT DURING SCROLL
+   Problem: Expensive layouts (94.8ms max) during scroll
+   
+   ✅ Solutions:
+   • Use CSS transforms instead of top/left during scroll (GPU accelerated)
+      ❌ element.style.top = scrollY + 'px';
+      ✅ element.style.transform = `translateY(${scrollY}px)`;
+   
+   • Use will-change to hint browser about animations:
+      .scrolling-element {
+        will-change: transform;
+      }
+   
+   • Avoid changing layout properties during scroll:
+      ❌ width, height, margin, padding, top, left
+      ✅ transform, opacity
+
+4. OPTIMIZE SCRIPT EXECUTION
+   Problem: 35 scripts >50ms, longest is 921.7ms
+   
+   ✅ Solutions:
+   • Use passive event listeners for scroll:
+      element.addEventListener('scroll', handler, { passive: true });
+   
+   • Debounce/throttle scroll handlers:
+      const throttledHandler = throttle(handler, 16); // ~60fps
+      element.addEventListener('scroll', throttledHandler);
+   
+   • Defer non-critical JavaScript:
+      <script src="non-critical.js" defer></script>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 VERDICT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📉 OVERALL: FIX VERSION HAS WORSE SCROLLING PERFORMANCE
+
+While the fix version shows improvements in quantity of jank contributors 
+(-27.9%), the QUALITY of frames has DEGRADED significantly:
+
+  • P95 frame time: 6.7ms → 452.5ms (67x worse!)
+  • Jank rate: 3.2% → 14.0% (4.4x worse)
+  • Average FPS: 113 → 33 fps (3.4x worse)
+
+The fix version does FEWER things wrong, but when it does go wrong, it goes
+MUCH MORE WRONG. The longer average long task duration (271ms vs 187ms) 
+suggests the remaining tasks are more problematic.
+
+🎯 ROOT CAUSE: While total work decreased, work is less evenly distributed,
+creating larger blocking periods that cause severe frame drops.
+
+RECOMMENDATION: ⚠️  DO NOT SHIP - Fix the forced layouts and break up the
+remaining long tasks before deploying to production.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Analysis Date: 2026-02-06
+Method: Chrome DevTools Performance Trace Analysis
+Target: 60fps (16.67ms per frame)
+Tools: analyze_scrolling_jank.py, deep_jank_analysis.py

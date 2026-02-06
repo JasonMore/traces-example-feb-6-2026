@@ -1,0 +1,284 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║         REACT PROFILER ANALYSIS - SCROLLING PERFORMANCE (FIX)              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🎯 EXECUTIVE SUMMARY
+
+The React Profiler data reveals significant React rendering activity during
+scrolling in the fix version, with one component (Component_33476) dominating
+render time and re-rendering on nearly every commit due to hooks changes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📊 SCROLLING SESSION OVERVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Duration:                10,714ms (10.7 seconds)
+Total React Commits:     350
+Commits per Second:      32.7
+Time Between Commits:    30.6ms average
+
+React Render Time:       434.80ms total
+As % of Scroll Time:     4.1% (React spent 4.1% of scroll time rendering)
+
+Unique Components:       10,233
+Total Component Renders: 13,087
+Avg Components/Commit:   37.4
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⏱️  COMMIT PERFORMANCE ANALYSIS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Commit Duration Statistics:
+  Average:   1.24ms
+  P50:       0.80ms  ✅ Under 16ms budget
+  P95:       3.90ms  ✅ Under 16ms budget
+  P99:       5.20ms  ✅ Under 16ms budget
+  Max:       9.50ms  ✅ Under 16ms budget
+
+Expensive Commits (>16ms):  0  ✅ None!
+Expensive Commits (>5ms):   6  (1.7%)
+Expensive Commits (>10ms):  0  (0.0%)
+
+Max Components in Single Commit: 642 components
+
+Commit Priority Distribution:
+  Immediate:  268 commits (76.6%)
+  Normal:      82 commits (23.4%)
+
+🎯 FINDING: React commits are fast! All commits are under 10ms, which is
+           excellent. The issue is NOT slow React renders per commit.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔥 THE SMOKING GUN: Component_33476
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+One component is responsible for 90% of React render time during scrolling:
+
+Component_33476:
+  ├─ Renders:          216 times (61.7% of all commits!)
+  ├─ Total Time:       390.10ms (90% of all React render time!)
+  ├─ Average:          1.81ms per render
+  ├─ Max:              9.50ms (slowest single render)
+  ├─ Render Trigger:   hooks_changed (100%)
+  └─ Pattern:          Re-renders on nearly every scroll frame
+
+IMPACT:
+  • This component re-renders 32 times per second during scrolling
+  • Each render averages 1.81ms
+  • Combined with JavaScript execution, this contributes to frame jank
+  • The component is likely tracking scroll position via a hook
+
+🔴 CRITICAL: This is likely a scroll position tracker or viewport observer
+             that updates on every scroll event, triggering re-renders.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🧩 COMPONENT RENDER BREAKDOWN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Top 5 Most Expensive Components (by total time):
+
+1. Component_33476         390.10ms  (216x @ 1.81ms)  🔴 OPTIMIZE THIS
+2. Component_33783           7.70ms  (  3x @ 2.57ms)
+3. Component_33784           7.40ms  (  1x @ 7.40ms)
+4. Component_33785           7.30ms  (  1x @ 7.30ms)
+5. Component_33786           7.10ms  (  1x @ 7.10ms)
+
+Components Rendering Frequently:
+
+Component_33476            216x renders (hooks_changed: 100%)
+Component_33478            216x renders (parent_rendered: 100%)  ← Cascade!
+
+🔴 Component_33478 is being forced to re-render 216 times because its parent
+   (Component_33476) keeps re-rendering. This is a cascade re-render problem.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔍 WHY COMPONENTS ARE RE-RENDERING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Render Cause Distribution (13,087 total renders):
+
+  first_mount:        9,550 renders (73.0%)  ← Many components mounting
+  unknown:            1,000 renders ( 7.6%)
+  parent_rendered:      975 renders ( 7.5%)  🔴 Cascade re-renders!
+  props_changed:        871 renders ( 6.7%)
+  hooks_changed:        575 renders ( 4.4%)  🔴 Includes the main culprit
+  context_changed:      116 renders ( 0.9%)
+
+KEY FINDINGS:
+
+1. 73% are first mounts - lots of components being created during scroll
+   → Suggests dynamic rendering (virtual scrolling, lazy loading)
+   → This is GOOD - components are being created on-demand
+
+2. 975 parent-triggered re-renders - significant cascade problem
+   → Component_33476 triggering Component_33478 (216x)
+   → Other components also affected
+   → Fix: Use React.memo() to prevent unnecessary child re-renders
+
+3. 575 hook-triggered re-renders
+   → Primarily Component_33476 (216x)
+   → Hook is likely tracking scroll position
+   → Fix: Throttle/debounce the hook updates
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 OPTIMIZATION OPPORTUNITIES (Ranked by Impact)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣  CRITICAL: Optimize Component_33476 (90% of render time)
+   
+   Current: Re-renders 216x during 10s scroll (32x/sec)
+   Impact:  390ms of React render time
+   
+   Root Cause: Hook triggering on every scroll event
+   
+   Solutions:
+   
+   A) THROTTLE SCROLL UPDATES (Best approach)
+      
+      ❌ Bad - fires on every scroll:
+      const scrollY = useScrollPosition();  // Updates 60fps!
+      
+      ✅ Good - throttled updates:
+      const scrollY = useScrollPosition({ throttle: 100 });  // Max 10fps
+      
+      Or use requestAnimationFrame:
+      const scrollY = useScrollPositionRAF();  // Max 60fps, batched
+   
+   B) DEBOUNCE IF POSITION NOT CRITICAL
+      
+      const scrollY = useScrollPosition({ debounce: 150 });
+      // Only updates 150ms after scrolling stops
+   
+   C) USE CSS INSTEAD
+      
+      If possible, move scroll-based logic to CSS:
+      • position: sticky for sticky headers
+      • CSS scroll-snap for scroll positioning
+      • Intersection Observer for visibility
+   
+   Expected Impact: Reduce renders from 216 → ~30-60 (throttled)
+                    Save ~300-350ms of React render time
+
+2️⃣  HIGH: Prevent Cascade Re-renders (975 parent-triggered renders)
+   
+   Component_33478 re-renders 216x because parent re-renders
+   
+   Solutions:
+   
+   A) WRAP CHILD WITH React.memo()
+      
+      ❌ Bad:
+      function ChildComponent({ data }) { ... }
+      
+      ✅ Good:
+      const ChildComponent = React.memo(({ data }) => { ... });
+      
+      Or with custom comparison:
+      const ChildComponent = React.memo(
+        ({ data }) => { ... },
+        (prevProps, nextProps) => prevProps.data.id === nextProps.data.id
+      );
+   
+   B) MEMOIZE PROPS PASSED TO CHILDREN
+      
+      ❌ Bad - creates new object every render:
+      <ChildComponent data={{ id: 1, value: x }} />
+      
+      ✅ Good - stable reference:
+      const data = useMemo(() => ({ id: 1, value: x }), [x]);
+      <ChildComponent data={data} />
+   
+   Expected Impact: Prevent ~216 unnecessary child re-renders
+
+3️⃣  MEDIUM: Optimize Expensive Individual Renders
+   
+   10+ components with single renders >5ms:
+   • Component_33783-33787 (7-8ms each)
+   • Component_33844-33847 (5-6ms each)
+   
+   These only render once, so less critical, but still worth profiling.
+   
+   Solutions:
+   • Use React DevTools Profiler "Flamegraph" view to find bottlenecks
+   • Look for expensive computations in render
+   • Move heavy calculations to useMemo()
+   • Virtualize long lists (react-window, react-virtualized)
+
+4️⃣  LOW: Review First Mounts (9,550 components)
+   
+   Current: Many components mounting during scroll (likely virtual scrolling)
+   
+   This is actually GOOD behavior for long lists. Just verify:
+   • Components are properly unmounting when scrolled away
+   • No memory leaks from mounted components
+   • Keys are stable (not index-based)
+   
+   Check:
+   const key = item.id;  // ✅ Good - stable
+   const key = index;    // ❌ Bad - changes on scroll
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💡 CORRELATION WITH EARLIER FINDINGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Earlier we found:
+  • 29% more DOM nodes in fix version (143 → 185 nodes)
+  • More frequent jank during scrolling
+  • Higher layout costs
+
+Now we understand WHY:
+  
+  1. Component_33476 re-renders 32x/sec during scroll
+  2. Each re-render creates new DOM elements (first_mount: 73%)
+  3. More DOM = more layout work = more jank
+  4. React is creating ~950 new component instances during scroll
+  
+  The fix version is doing MORE rendering work during scroll, which explains
+  both the DOM bloat and the performance degradation.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📋 ACTION PLAN (Prioritized)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Priority  Action                              Expected Impact
+─────────────────────────────────────────────────────────────────────────────
+🔴 P0     Throttle Component_33476            Reduce 216 → 30-60 renders
+          scroll hook updates                 Save ~300ms React time
+                                              Reduce DOM churn
+
+🟠 P1     Add React.memo() to                 Prevent 216 cascade renders
+          Component_33478                     Additional ~50ms savings
+
+🟡 P2     Profile components with             Optimize 5-8ms renders
+          >5ms individual renders             Better frame consistency
+
+🟢 P3     Review component keys and           Prevent memory leaks
+          unmounting behavior                 Ensure stable keys
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 EXPECTED OUTCOME
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+After implementing P0 and P1 optimizations:
+
+Current State:
+  • 350 commits during 10s scroll
+  • 434ms React render time
+  • 216 re-renders of main component
+  • 975 cascade re-renders
+
+Expected After Optimization:
+  • ~100 commits during 10s scroll (throttled)
+  • ~100ms React render time (75% reduction)
+  • ~30-60 re-renders of main component (throttled)
+  • ~100 cascade re-renders (memo'd children)
+  • Reduced DOM churn → less layout work → less jank
+
+This should eliminate the 29% DOM bloat and significantly reduce scroll jank.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Analysis Date: 2026-02-06
+Method: React DevTools Profiler JSON Export
+Scroll Duration: 10.7 seconds
+Tool: analyze_react_profiler.py, react_fix_deep_dive.py
